@@ -1,6 +1,6 @@
 import cron from "node-cron";
 import { sendWeeklyDigestJob } from "../jobs/sendWeeklyDigest.job";
-import { cleanupDeletedUsersMonthlyJob } from "../jobs/cleanupMontly.job";
+import { cleanupDeletedUsersJob } from "../jobs/cleanupMontly.job";
 
 function initCronJobs() {
     const timezone = process.env.TIMEZONE
@@ -14,10 +14,10 @@ function initCronJobs() {
         }
     }, {timezone});
 
-    // Monthly admin digest — 1st day of every month at 09:00
-    cron.schedule("0 9 1 * *", async () => {
+    // Dayli admin digest — every day at 09:00
+    cron.schedule("0 9 * * *", async () => {
         try {
-            await cleanupDeletedUsersMonthlyJob();
+            await cleanupDeletedUsersJob();
         } catch (error) {
             console.error("Error in cron job:", error);
         }

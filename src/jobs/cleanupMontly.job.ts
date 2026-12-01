@@ -17,7 +17,7 @@ const matchService = new MatchService(undefined, profileService, chatService, ne
 
 profileService["matchService"] = matchService;
 
-export async function cleanupDeletedUsersMonthlyJob() {
+export async function cleanupDeletedUsersJob() {
   console.log("[Cron] Starting hard delete users job...");
   
   try {

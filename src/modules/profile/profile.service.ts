@@ -318,7 +318,10 @@ export class ProfileService {
       const updatedProfile = await Profile.findByIdAndUpdate(
         userId,
         {
-          $set: { deletionStatus: DeletionStatus.PENDING_DELETION },
+          $set: {
+            deletionStatus: DeletionStatus.PENDING_DELETION,
+            deletionRequestedAt: new Date(),
+          },
           $unset: { device_id: 1 },
         },
         { new: false }
@@ -364,7 +367,10 @@ export class ProfileService {
           }
           await Profile.findByIdAndUpdate(
             userId,
-            rollbackUpdate,
+            {
+              $set: rollbackUpdate,
+              $unset: { deletionRequestedAt: 1 },
+            },
             { new: true }
           ).exec();
         } catch (rollbackError) {
@@ -601,7 +607,11 @@ export class ProfileService {
 
   getPendingDeletedProfiles = async (): Promise<ProfileDocument[]> => {
     try {
-      return await Profile.find({ deletionStatus: DeletionStatus.PENDING_DELETION }).exec();
+      const deletionThreshold = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      return await Profile.find({
+        deletionStatus: DeletionStatus.PENDING_DELETION,
+        deletionRequestedAt: { $lte: deletionThreshold },
+      }).exec();
     } catch (error: unknown) {
       if (error instanceof Error) {
         throw new Error(error.message);

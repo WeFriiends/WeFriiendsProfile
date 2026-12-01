@@ -41,6 +41,7 @@ export interface ProfileDocument extends Document {
   friendsDistance?: number;
   reportCount: number;
   deletionStatus: DeletionStatus;
+  deletionRequestedAt?: Date;
 }
 
 const profileSchema = new Schema<ProfileDocument>(
@@ -77,6 +78,7 @@ const profileSchema = new Schema<ProfileDocument>(
     friendsDistance: { type: Number, default: 50 },
     reportCount: { type: Number, default: 0 },
     deletionStatus: { type: String, enum: DeletionStatus, default: DeletionStatus.ACTIVE },
+    deletionRequestedAt: { type: Date },
   },
   { timestamps: true }
 );
