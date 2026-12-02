@@ -346,33 +346,6 @@ router.patch("/", checkJwt, requireActiveProfile, profileController.updateProfil
 
 /**
  * @swagger
- * /api/profile/{userId}:
- *   delete:
- *     summary: Delete target profile by ID
- *     tags: [Profile]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - name: userId
- *         in: path
- *         required: true
- *         description: The ID of the user profile to delete
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Profile deleted successfully
- *       400:
- *         description: Bad request - missing user ID
- *       401:
- *         description: Unauthorized
- *       403:
- *         $ref: '#/components/responses/ProfileDeletedForbidden'
- */
-router.delete("/:userId", checkJwt, requireActiveProfile, profileController.deleteTargetProfile);
-
-/**
- * @swagger
  * /api/profile:
  *   delete:
  *     summary: Delete current profile

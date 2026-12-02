@@ -294,21 +294,6 @@ export class ProfileService {
     }
   };
 
-  deleteProfile = async (userId: string) => {
-    try {
-      const result = await Profile.findByIdAndDelete(userId).exec();
-      if (!result) {
-        throw new Error("Profile not found");
-      }
-      return { message: "Profile deleted successfully" };
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        throw new Error(error.message);
-      }
-      throw new Error("Error deleting profile");
-    }
-  };
-
   startDeleteCurrentProfile = async (userId: string) => {
     let isMongoUpdated = false;
     let isChatsHidden = false;
