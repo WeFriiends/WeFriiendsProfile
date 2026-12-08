@@ -3,6 +3,9 @@ import { firestore, FieldValue } from "../../config/firebase";
 
 type ChatVisibilityAction = 'hide' | 'unhide';
 
+const MESSAGE_USER_FIELDS = ['senderId', 'receiverId'] as const;
+type MessageUserField = typeof MESSAGE_USER_FIELDS[number];
+
 export interface BaseOperationResult {
   success: boolean;
   message?: string;
@@ -69,22 +72,53 @@ export class ChatService {
         .select()
         .get();
 
-      if (snapshot.empty) {
-        return { success: true, deletedCount: 0, message: 'No chats found to delete' };
-      }
-
       const CHAT_BATCH_SIZE = 5;
+      const failures: string[] = [];
+      let deletedChats = 0;
 
       for (let i = 0; i < snapshot.docs.length; i += CHAT_BATCH_SIZE) {
         const chunk = snapshot.docs.slice(i, i + CHAT_BATCH_SIZE);
-        await Promise.all(
+        const results = await Promise.allSettled(
           chunk.map((chatDoc) => firestore.recursiveDelete(chatDoc.ref))
         );
+
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') {
+            deletedChats++;
+          } else {
+            const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+            failures.push(`${chunk[index].id}: ${reason}`);
+          }
+        });
+      }
+
+      if (failures.length > 0) {
+        throw new Error(
+          `${failures.length} of ${snapshot.size} conversations were not deleted: ${failures.join('; ')}`
+        );
+      }
+
+      let deletedMessages = 0;
+      for (const field of MESSAGE_USER_FIELDS) {
+        deletedMessages += await this.deleteMessagesByUserField(field, userId);
+      }
+
+      for (const field of MESSAGE_USER_FIELDS) {
+        const leftover = await firestore
+          .collectionGroup("messages")
+          .where(field, '==', userId)
+          .select()
+          .limit(1)
+          .get();
+        if (!leftover.empty) {
+          throw new Error(`Messages with ${field}=${userId} still exist after deletion`);
+        }
       }
 
       return {
         success: true,
-        deletedCount: snapshot.size,
+        deletedCount: deletedChats,
+        message: `Deleted ${deletedChats} conversations and ${deletedMessages} messages`,
       };
     } catch (error) {
       throw new Error(
@@ -92,7 +126,52 @@ export class ChatService {
       );
     }
   }
-  
+
+  private async deleteMessagesByUserField(
+    field: MessageUserField,
+    userId: string
+  ): Promise<number> {
+    const PAGE_SIZE = 500;
+    const MAX_ATTEMPTS = 3;
+    let deleted = 0;
+
+    while (true) {
+      const page = await firestore
+        .collectionGroup("messages")
+        .where(field, '==', userId)
+        .select()
+        .limit(PAGE_SIZE)
+        .get();
+
+      if (page.empty) {
+        return deleted;
+      }
+
+      const failedPaths: string[] = [];
+      const bulkWriter = firestore.bulkWriter();
+      bulkWriter.onWriteError((error) => {
+        if (error.failedAttempts < MAX_ATTEMPTS) {
+          return true;
+        }
+        failedPaths.push(error.documentRef.path);
+        return false;
+      });
+
+      for (const doc of page.docs) {
+        bulkWriter.delete(doc.ref).catch(() => undefined);
+      }
+      await bulkWriter.close();
+
+      if (failedPaths.length > 0) {
+        throw new Error(
+          `Failed to delete ${failedPaths.length} messages by ${field}: ${failedPaths.slice(0, 10).join(', ')}`
+        );
+      }
+
+      deleted += page.size;
+    }
+  }
+
   private async toggleUserChatsVisibility(
     userId: string,
     action: ChatVisibilityAction
