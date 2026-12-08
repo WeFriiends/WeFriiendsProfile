@@ -44,7 +44,6 @@ export async function cleanupDeletedUsersJob() {
           { fn: () => matchService.removeAllUserMatches(userId), name: 'Matches from Mongo and Firestore'},
           { fn: () => blockService.removeAllUserBlocks(userId), name: 'Blocks from Mongo'},
           { fn: () => reportService.removeAllUserReports(userId), name: 'Reports from Mongo'},
-          { fn: () => profileService.removeAllUserPhotos(userId), name: 'Photos from Mongo'},
         ];
 
         const results = await Promise.allSettled(tasks.map(async t => t.fn()));
@@ -63,7 +62,20 @@ export async function cleanupDeletedUsersJob() {
             hasErrors = true;
           }
         });
-        
+
+        if (!hasErrors) {
+          const photosName = 'Photos from Cloudinary';
+          try {
+            await profileService.removeAllUserPhotos(userId);
+            console.log(`[Cron] ${photosName} deleted for user: ${userId}`);
+          } catch (e) {
+            const errorMsg = `Error removing ${photosName} for ${userId}: ${e instanceof Error ? e.message : String(e)}`;
+            console.error(errorMsg);
+            errors.push(errorMsg);
+            hasErrors = true;
+          }
+        }
+
         // Mark Profile as DELETED (only if no errors)
         if (!hasErrors) {
           try {
