@@ -3,6 +3,7 @@ import cron from "node-cron";
 import { createApp } from "./config/app";
 import { connectDatabase } from "./config/database";
 import { ReportService } from "./modules/report/report.service";
+import { AbandonedGoogleUsersCleanupService } from "./modules/auth0/abandonedGoogleUsersCleanup.service";
 
 dotenv.config();
 
@@ -20,6 +21,14 @@ const startServer = async (): Promise<void> => {
       console.error("Weekly digest error:", err)
     );
   });
+
+  // Every day at 03:00 UTC. Dry-run is enabled by default; see README before enabling deletion.
+  const abandonedGoogleUsersCleanup = new AbandonedGoogleUsersCleanupService();
+  cron.schedule("0 3 * * *", () => {
+    abandonedGoogleUsersCleanup.run().catch((err) =>
+      console.error("Auth0 abandoned Google users cleanup error:", err)
+    );
+  }, { timezone: "UTC" });
 
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}/api-docs`);
